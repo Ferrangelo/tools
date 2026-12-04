@@ -7,7 +7,7 @@ Tools with a linked name have more detail in their folder's README.
 | --- | --- | --- |
 | `claude-status` | C (libcurl, cJSON) | Prints Claude plan usage limits without starting a session. |
 | [`codex-status`](codex-status/README.md) | Go | Reads ChatGPT Codex quotas directly, with a Codex app-server fallback. |
-| `container-clean` | Bash | Removes stopped containers, dangling images, and build cache from Docker and Podman. `-a` also removes all unused images. |
+| `container-clean` | Bash | Removes stopped containers, leftover Podman build containers, dangling images, and build cache from Docker and Podman. `-a` also removes all unused images. |
 | `fix-keyring` | Bash | Adds `--password-store=gnome-libsecret` to the Claude Desktop and Signal launchers. |
 | [`net-check`](net-check/README.md) | Go | Reports route, gateway, name resolution, and TCP reachability. |
 | `randint` | C | Prints a random integer from an inclusive range (default 0 to 10). |

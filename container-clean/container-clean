@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
     printf 'Usage: %s [-a]\n' "${0##*/}"
-    printf 'Removes stopped containers, dangling images, and build cache from Docker and Podman.\n'
+    printf 'Removes stopped containers, leftover build containers, dangling images, and\nbuild cache from Docker and Podman.\n'
     printf '  -a, --all  also remove every image no container uses, and all build cache\n'
 }
 
@@ -30,9 +30,24 @@ clean_docker() {
         docker system df
 }
 
+# An interrupted podman build leaves its buildah working container in storage.
+# podman ps -a and container prune do not see these, and they keep their
+# layers and base images alive. system prune --build removes them, but it would
+# also remove the container of a build that is still running, so it is skipped
+# while one runs. It runs before image prune so the images it frees go too.
+podman_build_running() {
+    pgrep -u "$(id -u)" -x buildah >/dev/null ||
+        pgrep -u "$(id -u)" -f '^([^ ]*/)?podman( .*)? (build|buildx)( |$)' >/dev/null
+}
+
 clean_podman() {
-    podman system df &&
-        podman container prune -f &&
+    podman system df || return
+    if podman_build_running; then
+        printf 'podman: a build is running, skipping leftover build containers\n' >&2
+    else
+        podman system prune -f --build || return
+    fi
+    podman container prune -f &&
         podman image prune -f --build-cache "${all_flag[@]}" &&
         podman system df
 }
