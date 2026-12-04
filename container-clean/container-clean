@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    printf 'Usage: %s [-a]\n' "${0##*/}"
+    printf 'Removes stopped containers, dangling images, and build cache from Docker and Podman.\n'
+    printf '  -a, --all  also remove every image no container uses, and all build cache\n'
+}
+
+all=0
+while (( $# > 0 )); do
+    case $1 in
+        -a|--all) all=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) printf 'Unknown argument: %s\n' "$1" >&2; usage >&2; exit 1 ;;
+    esac
+    shift
+done
+
+all_flag=()
+(( all )) && all_flag=(-a)
+
+# Each command is chained with && because errexit does not apply inside a
+# function called from an if condition.
+clean_docker() {
+    docker system df &&
+        docker container prune -f &&
+        docker image prune -f "${all_flag[@]}" &&
+        docker builder prune -f "${all_flag[@]}" &&
+        docker system df
+}
+
+clean_podman() {
+    podman system df &&
+        podman container prune -f &&
+        podman image prune -f --build-cache "${all_flag[@]}" &&
+        podman system df
+}
+
+# A failure in one engine, such as a stopped Docker daemon, does not stop the
+# other from being cleaned. The script still exits nonzero afterwards.
+failed=()
+for engine in docker podman; do
+    command -v "$engine" >/dev/null || continue
+    printf '\n== %s ==\n' "$engine"
+    if ! "clean_$engine"; then
+        printf '%s: cleanup failed, see the error above\n' "$engine" >&2
+        failed+=("$engine")
+    fi
+done
+
+if (( ${#failed[@]} > 0 )); then
+    printf 'Failed: %s\n' "${failed[*]}" >&2
+    exit 1
+fi
